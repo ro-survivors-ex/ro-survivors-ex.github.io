@@ -540,3 +540,37 @@ test -f dist/index.html
 test ! -d dist/assets/bgm
 for js in dist/build/*.js; do node --input-type=module --check < "$js"; done
 touch dist/.nojekyll
+
+# Grant the skill identified by each specialization's final path.
+cat >> dist/build/soul_linker-JI7_ZzFw.js <<'JS'
+
+;for (const node of Object.values(Js)) {
+  if (node.row !== 9 || !node.path) continue;
+  const skill = node.path.split(".")[0];
+  const def = rt[skill];
+  if (!def?.create) continue;
+  const original = node.desc;
+  node.desc = function(rank) {
+    return "開局即擁有" + def.name + "。\n" + original.call(this,rank);
+  };
+  // Grand Grimoire already provides permanent Hindsight outside the slots.
+  if (node.id !== "sage.2.s1af") {
+    node.start = {skill, level:1};
+  }
+}
+JS
+python3 - <<'PY'
+from pathlib import Path
+p=Path("dist/build/main-B5fPZH1M.js")
+s=p.read_text()
+old="k.start&&s.push(k.start)"
+assert s.count(old)==1
+p.write_text(s.replace(old,"""if(k.start && (k.row!==9 || AE(we[k.start.skill],c,u))){
+  const prior=s.find(entry=>entry.skill===k.start.skill);
+  if(!prior) s.push({...k.start});
+  else prior.level=Math.max(prior.level,k.start.level);
+}"""))
+PY
+for js in dist/build/{main-B5fPZH1M,soul_linker-JI7_ZzFw}.js; do
+  node --input-type=module --check < "$js"
+done

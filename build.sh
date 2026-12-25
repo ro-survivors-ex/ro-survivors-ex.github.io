@@ -574,3 +574,28 @@ PY
 for js in dist/build/{main-B5fPZH1M,soul_linker-JI7_ZzFw}.js; do
   node --input-type=module --check < "$js"
 done
+
+# EX: Mage first-job spells plus Earth Spike share Lingering Frost.
+python3 - <<'PY'
+from pathlib import Path
+main=Path('dist/build/main-B5fPZH1M.js')
+lib=Path('dist/build/soul_linker-JI7_ZzFw.js')
+g,s=main.read_text(),lib.read_text()
+def swap(text,old,new,count=1):
+    assert text.count(old)==count,old
+    return text.replace(old,new)
+mage='["firebolt","coldbolt","lightning","soul_strike","napalm","fire_wall","frost_diver","sight","thunderstorm"]'
+assert s.count('mage:'+mage)==1
+g=swap(g,'Fp=["firebolt","lightning","earth_spike"]',
+       'Fp=[...'+mage+'.filter(id=>id!=="coldbolt"),"earth_spike"]')
+# Classify the created Cold Bolt instance, never the original non-bolt spell.
+s=swap(s,'const i=s(r);i.type=uf(t)','const i=s(r);if(t==="coldbolt")i.isBolt=true;i.type=uf(t)')
+s=swap(s,'qw.includes(this.id)','this.isBolt',2)
+s=swap(s,'a.stats.allColdBolt&&QP.has(this.id)?KU:1','a.stats.allColdBolt&&this.isBolt?KU:1')
+s=swap(s,'火箭術、雷擊術與地震術變成冰箭術：它們仍是獨立技能，但四者共享本局強化',
+         '魔法師一轉全部技能與地震術變成冰箭術：它們仍是獨立技能，但十者共享本局強化')
+s=swap(s,'變成冰箭術的火箭術、雷擊術與地震術也會獲得這些','所有變成冰箭術的技能也會獲得這些')
+main.write_text(g)
+lib.write_text(s)
+PY
+for js in dist/build/*.js; do node --input-type=module --check < "$js"; done

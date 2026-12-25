@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-sha=daa21bbfd45955134df9a56e92e2d9c4f62d8fc5
+sha=a4352c8f7240a1b0bc1b38185a96550e8375c6ac
 root=ro-survivors-frontend-2026-12-02
 git init -q upstream
 git -C upstream remote add origin https://github.com/Unknown-ai-game/ro-survivors-github-page.git
@@ -433,9 +433,9 @@ p=Path('dist/build/main-B5fPZH1M.js')
 s=p.read_text()
 # One limit for the selection grid, allocation, moving and save imports.
 # Slot occupancy is a JS 32-bit mask. Keep this below 32.
-old='const bg=15,Cw="ro-survivors.characters.v1"'
+old='const bg=20,Cw="ro-survivors.characters.v1"'
 assert s.count(old)==1
-p.write_text(s.replace(old,old.replace('bg=15','bg=24')))
+p.write_text(s.replace(old,old.replace('bg=20','bg=24')))
 
 PY
 

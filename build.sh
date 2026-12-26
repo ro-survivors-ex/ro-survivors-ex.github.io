@@ -599,3 +599,23 @@ main.write_text(g)
 lib.write_text(s)
 PY
 for js in dist/build/*.js; do node --input-type=module --check < "$js"; done
+
+# EX: New Moon Kick uses the standard melee deity splash.
+python3 - <<'PY'
+from pathlib import Path
+p=Path('dist/build/soul_linker-JI7_ZzFw.js')
+s=p.read_text()
+start='Ae("new_moon_kick",'
+assert s.count(start)==1
+i=s.index(start)
+j=s.index('Ae("falling_star",',i)
+block=s[i:j]
+old='const s=e.player,n=e.enemiesInRadius(s.x,s.y,320)'
+hit='e.damageEnemy(n,Do(e,o,58),Wo(e,o,{knock:200,fromX:i,fromY:l,...Ba.FIST})),!0'
+assert block.count(old)==block.count(hit)==1
+assert 'function ZP(t,e,a,o,s={})' in s and 'function Iu(t,e)' in s
+block=block.replace(old,'const m=o.mod(e),dmg=Do(e,o,58),s=e.player,n=e.enemiesInRadius(s.x,s.y,320*e.stats.areaMult*(1+m.area))')
+block=block.replace(hit,'e.damageEnemy(n,dmg,Wo(e,o,{knock:200,fromX:i,fromY:l,...Ba.FIST})),m.splash>0&&ZP(e,n,dmg*m.splash,Iu(e,m),Wo(e,o)),!0')
+p.write_text(s[:i]+block+s[j:])
+PY
+node --input-type=module --check < dist/build/soul_linker-JI7_ZzFw.js

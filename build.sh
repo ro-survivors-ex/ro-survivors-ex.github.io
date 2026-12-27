@@ -682,3 +682,64 @@ sub('''game.damageEnemy(recipient, damage * ratio, {
 adv.write_text(s)
 PY
 for js in dist/build/soul_linker-JI7_ZzFw.js dist/standalone-advanced-skills.js; do node --input-type=module --check < "$js"; done
+
+# EX P2/P3
+python3 - <<'PY'
+from pathlib import Path
+def sub(a,b):
+    global s
+    if s.count(a)!=1: raise ValueError(a)
+    s=s.replace(a,b)
+p=Path('dist/build/main-B5fPZH1M.js')
+s=p.read_text()
+a='strongestVisibleEnemies(e){return this.enemies.filter(t=>!t.dead&&t.hiddenUntil<=this.time&&this.inView(t.x,t.y))'
+sub(a,a.replace('(e)','(e,scale=1)').replace('this.inView(t.x,t.y)','((t.x-this.player.x)**2+(t.y-this.player.y)**2<=n7*scale*scale)'))
+p.write_text(s)
+p=Path('dist/build/soul_linker-JI7_ZzFw.js')
+s=p.read_text()
+sub('s=e.player,n=e.nearestEnemy(300)','s=e.player,n=e.nearestEnemy(300*e.stats.areaMult*(1+o.mod(e).area))')
+sub('strongestVisibleEnemies(3+exMod.count)','strongestVisibleEnemies(3+exMod.count,e.stats.areaMult*(1+exMod.area))')
+sub('260).filter(r=>!r.dead).sort((r,i)=>+!!i.def.boss','260*e.stats.areaMult*(1+exMod.area)).filter(r=>!r.dead).sort((r,i)=>+!!i.def.boss')
+sub('range:230,dash','range:230*e.stats.areaMult*(1+s.area),dash')
+sub('1/(1+ie(e,"homunHaste"))','1/(1+ie(e,"homunHaste")+s.speed)')
+i=s.index('s=e.player,n=e.enemiesInRadius(s.x,s.y,420)')
+a=s[i:s.index('return!0}',i)]
+b='exR=e.stats.areaMult*(1+o.mod(e).area),'+a
+for r in (65,180,160,220):
+    b=b.replace(','+str(r)+')',','+str(r)+'*exR)').replace(','+str(r)+',',','+str(r)+'*exR,')
+sub(a,b)
+sub('aT={heal:','''exNote=text=>({text,mod:()=>{}}),exGuard=[pn(.12),exNote(n=>"額外抵擋 "+n+" 次攻擊")],aT={
+safety_wall:exGuard,kaupe:exGuard,
+advanced_double_casting:[pn(.12),exNote(n=>"每次消耗雙倍投擲層數時，有 "+(18+2*n)+"% 機率改為施放三次")],
+potion_pitcher:[pn(.12),exNote(n=>"治療量 +"+20*n+"%（含再生）")],
+call_homunculus:[Qa(.15),{...Rd(""),text:n=>"生命體數量 +"+$w(n)},{...Q8(.1),text:n=>"生命體攻擊速度 +"+10*n+"%"},Yl("neutral")],
+advanced_sphere_mine:[Qa(.15),{text:n=>"爆炸傷害 +"+(20+5*n)+"%",mod:(m,n)=>m.dmg+=.2+.05*n},_o(.1,.02),Yl("neutral")],
+heal:''')
+for k in ['wallHits','kaupeCharges']:
+    a='3+ie(e,"'+k+'")'
+    sub(a,a+'+e.runItems.deityLevel(o.id)')
+sub('const partyPotionPick=partyPotionTarget(e)','const exHeal=1+.2*e.runItems.deityLevel("potion_pitcher"),partyPotionPick=partyPotionTarget(e)')
+sub('e.stats.potionMult,skillHealing(e,e.stats.maxHp*ie(e,"pitcherRegen"))','e.stats.potionMult*exHeal,skillHealing(e,e.stats.maxHp*ie(e,"pitcherRegen")*exHeal)')
+sub('e.spendBuff("sageDoubleCast")','this.exSpend(e)')
+sub('fireEcho(e){const a=this.echo.aim;if(this.echo=null,','''exSpend(e){
+ if(!e.spendBuff("sageDoubleCast"))return false;
+ const n=e.runItems.deityLevel("advanced_double_casting"),aim=this.shot;
+ if(n&&Ha()<(18+2*n)/100)e.schedule(2*XU,()=>{if(!e.player.dead)this.exEcho(e,aim)});
+ return true;
+}
+fireEcho(e){const a=this.echo.aim;this.echo=null;this.exEcho(e,a)}
+exEcho(e,a){if(''')
+p.write_text(s)
+p=Path('dist/standalone-advanced-skills.js')
+s=p.read_text()
+sub('const duration = (count - 1) * spacing','''const pulses = spacing ? Math.round(count * (1 + mod.duration) * 1e8) / 1e8 : count;
+        count = Math.ceil(pulses);
+        const duration = (count - 1) * spacing''')
+sub('repeat(count, spacing, () => area(at, ratioFor, status, false), delay);','''repeat(count, spacing, index => {
+          const weight = Math.min(1, pulses - index);
+          const effects = status.poison ? { ...status, poison: status.poison * weight } : status;
+          area(at, target => ratioFor(target) * weight, effects, false);
+        }, delay);''')
+p.write_text(s)
+PY
+for js in dist/build/*.js dist/standalone-advanced-skills.js; do node --input-type=module --check < "$js"; done

@@ -619,3 +619,66 @@ block=block.replace(hit,'e.damageEnemy(n,dmg,Wo(e,o,{knock:200,fromX:i,fromY:l,.
 p.write_text(s[:i]+block+s[j:])
 PY
 node --input-type=module --check < dist/build/soul_linker-JI7_ZzFw.js
+
+# EX P0/P1: preserve native effects and apply the missing deity components.
+python3 - <<'PY'
+from pathlib import Path
+lib=Path('dist/build/soul_linker-JI7_ZzFw.js')
+adv=Path('dist/standalone-advanced-skills.js')
+s=lib.read_text()
+def sub(a,b):
+    global s
+    if s.count(a)!=1: raise ValueError(a)
+    s=s.replace(a,b)
+sub('class Mn{constructor(e){','''class Mn{
+exMark(g,t,h){
+ if(h.mark)g.applyStatus(t,{src:this.id+":deity",mark:h.mark,markTime:h.markTime});
+}
+exStrike(g,t,d,h){
+ g.damageEnemy(t,d,h);
+ this.exSplash(g,t,d,this.mod(g));
+}
+exSplash(g,t,d,m){
+ if(m.splash>0)ZP(g,t,d*m.splash,Iu(g,m),Wo(g,this));
+}
+constructor(e){''')
+for target,damage in [('i','Do(e,o,60)*(1+p)'),('l','p'),('n','Do(e,o,62)')]:
+    a='e.damageEnemy('+target+','+damage+',Wo(e,o,'
+    sub(a,a.replace('e.damageEnemy(','o.exStrike(e,'))
+for a,t in [('markTime:Fd,src:"detecting"})','n'),('u.stunUntil=Math.max(u.stunUntil,e.time+m)','u'),('l.stunUntil=Math.max(l.stunUntil,e.time+i*(l.def.boss?.5:1))','l'),('e.applyStatus(d,{blind:.7,weaken:.5,weakenTime:.7})','d'),('weakenTime:ZC+ie(e,"divestTime")})','r')]:
+    i=s.rindex('(e,a,o)=>{',0,s.index(a))+len('(e,a,o)=>{')
+    b=s[i:s.index(a)+len(a)]
+    sub(b,'const exMod=o.mod(e);'+b.replace('o.mod(e)','exMod')+',o.exMark(e,'+t+',exMod.hit)')
+sub('e.applyStatus(d,{src:o.id,poison:i,power:e.stats.powerMelee,tags:{poison:"Venom Dust"}})', '''{
+ const h=n.hit;
+ e.applyStatus(d,{...h,src:o.id,poison:i,power:e.stats.powerMelee,tags:{poison:"Venom Dust"}});
+ // One poison application uses its base power, never the total of stacked poisons.
+ if(h.bleed>0&&!d.dead){
+  const rate=i*e.stats.powerMelee*e.damageMultiplier()*h.bleed*(1+e.stats.dotDmg)/3;
+  if(rate>0){
+   if(!(d.bleedUntil>e.time&&d.bleedDps>rate)){
+    d.bleedDps=rate;
+    d.bleedSrc={src:o.id,part:"Sangrado (Deity)"};
+   }
+   d.bleedUntil=e.time+3;
+  }
+ }
+}''')
+lib.write_text(s)
+s=adv.read_text()
+sub('game.healPlayer(amount);','''game.healPlayer(amount);
+        if (mod.hit.mark) for (const target of game.enemiesInRadius(origin.x, origin.y, radius))
+          this.exMark(game, target, mod.hit);''')
+sub('''game.damageEnemy(recipient, damage * ratio, {
+              ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y,
+            });''','''const opts = { ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y };
+            if (status?.freeze && mod.hit.freezeChance && !recipient.def.boss) {
+              delete opts.freezeChance;
+              if (random() < mod.hit.freezeChance) opts.freeze = Math.max(status.freeze, mod.hit.freeze);
+            }
+            game.damageEnemy(recipient, damage * ratio, opts);
+            if (status?.mark && mod.hit.mark) this.exMark(game, recipient, mod.hit);
+            if (this.type === "single") this.exSplash(game, recipient, damage * ratio, mod);''')
+adv.write_text(s)
+PY
+for js in dist/build/soul_linker-JI7_ZzFw.js dist/standalone-advanced-skills.js; do node --input-type=module --check < "$js"; done

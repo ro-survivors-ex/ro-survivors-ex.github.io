@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-sha=a980a0894cfcc4843c033995b739cd71fab65a7c
+sha=f47de762b950cc1eedc70a08d3c7745cd3374c5e
 root=ro-survivors-frontend-2026-12-02
 git init -q upstream
 git -C upstream remote add origin https://github.com/Unknown-ai-game/ro-survivors-github-page.git
@@ -180,18 +180,14 @@ def replace(old,new):
  assert s.count(old)==1,old
  s=s.replace(old,new)
 # Keep the old solo breakpoint for each slider so existing rewards do not change.
-for key,old,new in [('count','3.5',10),('damage','1.75',3),('hp','2.5',5),('speed','1.75',3),('events','2.5',5)]:
+for key,old,new in [('count','5',10),('damage','1.75',3),('hp','2.5',5),('speed','1.75',3),('events','2.5',5)]:
  row,=re.findall(r'{key:"'+key+r'",[^{}]*soloMax:'+re.escape(old)+r'}',s)
  replace(row,row.replace('soloMax:'+old,f'baseSoloMax:{old},soloMax:{new}'))
-replace('function DT(a){const e=1/Fi.length;', '''function soloLootBonus(s,n){
- return (MN-2)*(Math.min(n,s.soloMax)-s.max)/(s.baseSoloMax-s.max);
-}
-function DT(a){const e=1/Fi.length;''')
-replace('e*(MN-2)*(Math.min(n,s.soloMax)-s.max)/(s.soloMax-s.max)','e*soloLootBonus(s,n)')
-replace('it(1.5/Fi.length)','it((1+soloLootBonus(s,s.soloMax))/Fi.length)')
-i=s.index('Oe(S("Antes de salir puedes subir la dificultad.')
-j=s.index('+Wa([S("Control","Slider"',i)
-replace(s[i:j],'''Oe(S("Cada control aumenta el botín. Máximo en solitario ×5,8 y en grupo ×2.","Each slider increases loot. Maximum loot is ×5.8 solo and ×2 in a party.","提高各項難度可增加戰利品。五項拉滿時，單人最高 ×5.8，組隊最高 ×2。","Cada controle aumenta o saque. Máximo de ×5,8 solo e ×2 em grupo.","各項目の難易度を上げると戦利品が増えます。ソロでは最大5.8倍、パーティでは最大2倍です。"))''')
+# Maintain EX solo loot above 350% and upstream's new 350% party cap.
+replace('function difficultyLootBonus({key, min, max, soloMax}, value)', 'function difficultyLootBonus({key, min, max, soloMax, baseSoloMax}, value)')
+replace('return .3 + (n - 3.5) * .1;', 'return .3 + (n - 3.5) * .2;')
+replace('Math.max(0, n - max) / (soloMax - max)', 'Math.max(0, n - max) / (baseSoloMax - max)')
+replace('所有難度滑桿拉滿時，單人戰利品最高 ×2.65，組隊最高 ×2.1。敵人數量超過 350% 後，每再提高 50 個百分點，戰利品倍率增加 0.05。','所有難度滑桿拉滿時，單人戰利品最高 ×5.8，組隊最高 ×2.1。敵人數量超過 350% 後，每再提高 50 個百分點，戰利品倍率增加 0.1。')
 p.write_text(s)
 css=Path('dist/build/main-hOcO6pzu.css')
 s=css.read_text()
@@ -516,7 +512,7 @@ change('if(k.stat&&o.push(M=>k.stat(M,x)),','''if(grimoire&&v==="sage.2.s1a2"){
     if(k.stat&&o.push(M=>k.stat(M,x)),''')
 # Also guard existing weapons on resumed runs and alternative skill pools.
 change('if(this.banished.has(t.id))continue;', 'if(this.banished.has(t.id)||(t.id==="hindsight"&&this.stats.ext.hindAlways))continue;')
-change('of VE(this.classDef.id,this.loadout.learned))we[s].needsShield','of VE(this.classDef.id,this.loadout.learned))s==="hindsight"&&this.stats.ext.hindAlways||we[s].needsShield')
+change('return eligibleSkillCards(this.classDef.id, this.loadout)', 'return eligibleSkillCards(this.classDef.id, this.loadout).filter(id => !(id === "hindsight" && this.stats.ext.hindAlways))')
 change('canRerollCard(e){return!e.isNew','canRerollCard(e){return !(e.id==="hindsight"&&this.stats.ext.hindAlways)&&!e.isNew')
 # Derive permanent status from stats; never serialize infinite time in a save.
 change('buffValue(e){return effectiveBuff(this,e)?.value??0}', 'buffValue(e){return e==="hindsight"&&this.stats.ext.hindAlways?1:effectiveBuff(this,e)?.value??0}')
@@ -611,11 +607,10 @@ i=s.index(start)
 j=s.index('Ae("falling_star",',i)
 block=s[i:j]
 old='const s=e.player,n=e.enemiesInRadius(s.x,s.y,320)'
-hit='e.damageEnemy(n,Do(e,o,58),Wo(e,o,{knock:200,fromX:i,fromY:l,...Ba.FIST})),!0'
+hit='directSkillHit(e,o,n,Do(e,o,58),{knock:200,fromX:i,fromY:l,...Ba.FIST})'
 assert block.count(old)==block.count(hit)==1
 assert 'function ZP(t,e,a,o,s={})' in s and 'function Iu(t,e)' in s
-block=block.replace(old,'const m=o.mod(e),dmg=Do(e,o,58),s=e.player,n=e.enemiesInRadius(s.x,s.y,320*e.stats.areaMult*(1+m.area))')
-block=block.replace(hit,'e.damageEnemy(n,dmg,Wo(e,o,{knock:200,fromX:i,fromY:l,...Ba.FIST})),m.splash>0&&ZP(e,n,dmg*m.splash,Iu(e,m),Wo(e,o)),!0')
+block=block.replace(old,'const m=o.mod(e),s=e.player,n=e.enemiesInRadius(s.x,s.y,320*e.stats.areaMult*(1+m.area))')
 p.write_text(s[:i]+block+s[j:])
 PY
 node --input-type=module --check < dist/build/soul_linker-JI7_ZzFw.js
@@ -634,17 +629,15 @@ sub('class Mn{constructor(e){','''class Mn{
 exMark(g,t,h){
  if(h.mark)g.applyStatus(t,{src:this.id+":deity",mark:h.mark,markTime:h.markTime});
 }
-exStrike(g,t,d,h){
- g.damageEnemy(t,d,h);
- this.exSplash(g,t,d,this.mod(g));
-}
-exSplash(g,t,d,m){
- if(m.splash>0)ZP(g,t,d*m.splash,Iu(g,m),Wo(g,this));
-}
 constructor(e){''')
-for target,damage in [('i','Do(e,o,60)*(1+p)'),('l','p'),('n','Do(e,o,62)')]:
-    a='e.damageEnemy('+target+','+damage+',Wo(e,o,'
-    sub(a,a.replace('e.damageEnemy(','o.exStrike(e,'))
+# Use upstream splash once. Keep direct knockback and stun on the primary target.
+for hit in ['i,Do(e,o,60)*(1+p)','l,p','n,Do(e,o,62)','n,Do(e,o,58)']:
+    assert s.count('directSkillHit(e,o,'+hit+',')==1,hit
+sub('Iu(game, mod), hit);','Iu(game, mod), primaryOnly ? Wo(game,this) : hit);')
+sub('weapon.hitWithSplash(game, target, damage, Wo(game, weapon, effects, mod), mod);',
+    'weapon.hitWithSplash(game, target, damage, Wo(game, weapon, effects, mod), mod, true);')
+sub('hitWithSplash(game, target, damage, hit, mod) {','hitWithSplash(game, target, damage, hit, mod, primaryOnly=false) {')
+
 for a,t in [('markTime:Fd,src:"detecting"})','n'),('u.stunUntil=Math.max(u.stunUntil,e.time+m)','u'),('l.stunUntil=Math.max(l.stunUntil,e.time+i*(l.def.boss?.5:1))','l'),('e.applyStatus(d,{blind:.7,weaken:.5,weakenTime:.7})','d'),('weakenTime:ZC+ie(e,"divestTime")})','r')]:
     i=s.rindex('(e,a,o)=>{',0,s.index(a))+len('(e,a,o)=>{')
     b=s[i:s.index(a)+len(a)]
@@ -669,16 +662,14 @@ s=adv.read_text()
 sub('game.healPlayer(amount);','''game.healPlayer(amount);
         if (mod.hit.mark) for (const target of game.enemiesInRadius(origin.x, origin.y, radius))
           this.exMark(game, target, mod.hit);''')
-sub('''game.damageEnemy(recipient, damage * ratio, {
-              ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y,
-            });''','''const opts = { ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y };
+sub('''const hitOptions = { ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y };''','''const hitOptions = { ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y };
             if (status?.freeze && mod.hit.freezeChance && !recipient.def.boss) {
-              delete opts.freezeChance;
-              if (random() < mod.hit.freezeChance) opts.freeze = Math.max(status.freeze, mod.hit.freeze);
-            }
-            game.damageEnemy(recipient, damage * ratio, opts);
-            if (status?.mark && mod.hit.mark) this.exMark(game, recipient, mod.hit);
-            if (this.type === "single") this.exSplash(game, recipient, damage * ratio, mod);''')
+              delete hitOptions.freezeChance;
+              if (random() < mod.hit.freezeChance) hitOptions.freeze = Math.max(status.freeze, mod.hit.freeze);
+            }''')
+sub('this.hitWithSplash(game, recipient, damage * ratio, hitOptions, mod);','this.hitWithSplash(game, recipient, damage * ratio, hitOptions, mod, true);')
+sub('else game.damageEnemy(recipient, damage * ratio, hitOptions);','''else game.damageEnemy(recipient, damage * ratio, hitOptions);
+            if (status?.mark && mod.hit.mark) this.exMark(game, recipient, mod.hit);''')
 adv.write_text(s)
 PY
 for js in dist/build/soul_linker-JI7_ZzFw.js dist/standalone-advanced-skills.js; do node --input-type=module --check < "$js"; done

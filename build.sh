@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-sha=f47de762b950cc1eedc70a08d3c7745cd3374c5e
+sha=84a447c7b8cde2d9e457a1837c290bf0dc3091d0
 root=ro-survivors-frontend-2026-12-02
 git init -q upstream
 git -C upstream remote add origin https://github.com/Unknown-ai-game/ro-survivors-github-page.git
@@ -683,9 +683,8 @@ def sub(a,b):
     s=s.replace(a,b)
 p=Path('dist/build/main-B5fPZH1M.js')
 s=p.read_text()
-a='strongestVisibleEnemies(e){return this.enemies.filter(t=>!t.dead&&t.hiddenUntil<=this.time&&this.inView(t.x,t.y))'
-sub(a,a.replace('(e)','(e,scale=1)').replace('this.inView(t.x,t.y)','((t.x-this.player.x)**2+(t.y-this.player.y)**2<=n7*scale*scale)'))
-p.write_text(s)
+assert s.count('strongestVisibleEnemies(e,scale=1){return this.enemies.filter(t=>!t.dead&&t.hiddenUntil<=this.time&&this.inView(t.x,t.y,scale))')==1
+assert s.count('inView(e,t,scale=1){const s=e-this.player.x,n=t-this.player.y;return s*s+n*n<=n7*scale*scale}')==1
 p=Path('dist/build/soul_linker-JI7_ZzFw.js')
 s=p.read_text()
 sub('s=e.player,n=e.nearestEnemy(300)','s=e.player,n=e.nearestEnemy(300*e.stats.areaMult*(1+o.mod(e).area))')

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-sha=84a447c7b8cde2d9e457a1837c290bf0dc3091d0
+sha=a9184eb59468c602cd5e4304404f060c9f431082
 root=ro-survivors-frontend-2026-12-02
 git init -q upstream
 git -C upstream remote add origin https://github.com/Unknown-ai-game/ro-survivors-github-page.git
